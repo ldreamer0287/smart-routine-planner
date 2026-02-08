@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AIUB Smart Routine Planner</title>
+<style>
+body{font-family:Arial;background:#f4f6f8;padding:20px}
+.container{max-width:1100px;margin:auto;background:white;padding:20px;border-radius:10px}
+h2{margin-top:0}
+select,button{padding:6px;margin:5px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ccc;padding:6px;text-align:center}
+th{background:#eee}
+.conflict{background:#ffcccc}
+.suggest{background:#e6ffe6;padding:10px;margin-top:10px;border-left:5px solid green}
+.section-box{border:1px solid #ddd;padding:8px;margin:5px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Smart Routine Planner (Plug & Play)</h2>
+
+<label>Program:</label>
+<select id="program" onchange="loadSemesters()"></select>
+
+<label>Semester:</label>
+<select id="semester" onchange="loadCourses()"></select>
+
+<h3>Offered Courses</h3>
+<div id="courses"></div>
+
+<h3>Selected Sections</h3>
+<table>
+<thead><tr><th>Course</th><th>Section</th><th>Day</th><th>Time</th></tr></thead>
+<tbody id="selectedTable"></tbody>
+</table>
+
+<button onclick="generateRoutine()">Generate Routine</button>
+
+<div id="suggestions"></div>
+</div>
+
+<script>
+
+// ======= Embedded Offered Course Data =======
+const data = {
+  "PhD": {
+    "Fall-2026": [
+      {
+        course:"CSE701",
+        name:"Advanced Algorithms",
+        sections:[
+          {section:"A",day:"Sunday",start:"09:00",end:"10:30"},
+          {section:"B",day:"Tuesday",start:"11:00",end:"12:30"}
+        ]
+      },
+      {
+        course:"CSE702",
+        name:"Machine Learning",
+        sections:[
+          {section:"A",day:"Sunday",start:"10:30",end:"12:00"},
+          {section:"B",day:"Wednesday",start:"09:00",end:"10:30"}
+        ]
+      }
+    ]
+  },
+  "BSc": {
+    "Fall-2026": [
+      {
+        course:"CSE101",
+        name:"Programming",
+        sections:[
+          {section:"A",day:"Monday",start:"09:00",end:"10:30"},
+          {section:"B",day:"Tuesday",start:"11:00",end:"12:30"}
+        ]
+      }
+    ]
+  }
+};
+
+let selectedSections = [];
+
+function init(){
+  let programSelect=document.getElementById("program");
+  programSelect.innerHTML="";
+  for(let p in data){
+    programSelect.innerHTML+=`<option value="${p}">${p}</option>`;
+  }
+  loadSemesters();
+}
+
+function loadSemesters(){
+  let p=document.getElementById("program").value;
+  let semesterSelect=document.getElementById("semester");
+  semesterSelect.innerHTML="";
+  for(let s in data[p]){
+    semesterSelect.innerHTML+=`<option value="${s}">${s}</option>`;
+  }
+  loadCourses();
+}
+
+function loadCourses(){
+  let p=program.value;
+  let s=semester.value;
+  let container=document.getElementById("courses");
+  container.innerHTML="";
+
+  data[p][s].forEach(course=>{
+    let div=document.createElement("div");
+    div.className="section-box";
+    div.innerHTML=`<b>${course.course} - ${course.name}</b><br>`;
+    course.sections.forEach(sec=>{
+      div.innerHTML+=`
+      <button onclick="addSection('${course.course}','${sec.section}','${sec.day}','${sec.start}','${sec.end}')">
+      ${sec.section} | ${sec.day} ${sec.start}-${sec.end}
+      </button>`;
+    });
+    container.appendChild(div);
+  });
+}
+
+function addSection(course,section,day,start,end){
+  selectedSections.push({course,section,day,start,end});
+  renderSelected();
+}
+
+function renderSelected(){
+  selectedTable.innerHTML="";
+  selectedSections.forEach(c=>{
+    selectedTable.innerHTML+=`<tr><td>${c.course}</td><td>${c.section}</td><td>${c.day}</td><td>${c.start}-${c.end}</td></tr>`;
+  });
+}
+
+function timeToMin(t){
+  let [h,m]=t.split(":");
+  return parseInt(h)*60+parseInt(m);
+}
+
+function isOverlap(a,b){
+  return timeToMin(a.start)<timeToMin(b.end)&&timeToMin(b.start)<timeToMin(a.end);
+}
+
+function generateRoutine(){
+  suggestions.innerHTML="";
+  let conflictFound=false;
+
+  for(let i=0;i<selectedSections.length;i++){
+    for(let j=i+1;j<selectedSections.length;j++){
+      let a=selectedSections[i];
+      let b=selectedSections[j];
+      if(a.day===b.day && isOverlap(a,b)){
+        conflictFound=true;
+      }
+    }
+  }
+
+  if(conflictFound){
+    suggestions.innerHTML=`<div class='suggest' style='background:#ffdddd;border-left:5px solid red'>Conflict detected! Please change section.</div>`;
+  }else{
+    suggestions.innerHTML=`<div class='suggest'>No conflict. Routine is valid ✅</div>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
